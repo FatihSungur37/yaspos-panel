@@ -422,6 +422,18 @@
         switchTab(state.activeTab || 'analytics');
     }
 
+    function renderAppIconHtml(app, cls = 'app-icon-img') {
+        if (!app) return '<span>🎮</span>';
+        const isPopSave =
+            app.package_name === 'com.popandsavestudio.poptosave' ||
+            app.app_key === 'pts_live_popandsave_2026_key9x4m2' ||
+            app.name === 'Pop & Save';
+        if (isPopSave) {
+            return `<img src="icon.png" alt="${escapeHtml(app.name)}" class="${cls}">`;
+        }
+        return `<span>${escapeHtml(app.icon_emoji || '🎮')}</span>`;
+    }
+
     // -------------------------------------------------------------------------
     // Üst Menü Uygulama Seçici & Bağlam Çubuğu
     // -------------------------------------------------------------------------
@@ -442,7 +454,7 @@
         if (!app) return;
         ensureChildRecordsForApp(app.id);
 
-        $('topAppEmoji').textContent = app.icon_emoji || '🎮';
+        $('topAppEmoji').innerHTML = renderAppIconHtml(app, 'app-icon-img');
         $('topPlatformBadge').textContent = app.platform || 'Android';
         $('topVersionBadge').textContent = `v${app.active_version || '1.0.0'}`;
         $('ctxPackageName').textContent = app.package_name;
@@ -530,7 +542,7 @@
     function renderAnalyticsTab() {
         const app = getSelectedApp();
         if (!app) return;
-        $('analyticsAppTitle').textContent = `${app.icon_emoji || '🎮'} ${app.name} — Canlı Performans & Telemetri`;
+        $('analyticsAppTitle').innerHTML = `${renderAppIconHtml(app, 'app-title-icon')} ${escapeHtml(app.name)} — Canlı Performans &amp; Telemetri`;
 
         const events = state.db.analytics_events.filter((e) => e.app_id === app.id);
         const todayKey = new Date().toISOString().slice(0, 10);
@@ -972,7 +984,7 @@
         const app = getSelectedApp();
         if (!app) return;
         const ads = state.db.ad_settings[app.id];
-        $('adsAppTitle').textContent = `${app.icon_emoji || '🎮'} ${app.name} — Uzaktan Reklam & VIP Gelir Kontrolü`;
+        $('adsAppTitle').innerHTML = `${renderAppIconHtml(app, 'app-title-icon')} ${escapeHtml(app.name)} — Uzaktan Reklam &amp; VIP Gelir Kontrolü`;
 
         $('adsInterstitialEvery').value = ads.interstitial_every_n_levels ?? 3;
         $('adsInterstitialStart').value = ads.interstitial_start_level ?? 20;
@@ -1085,7 +1097,7 @@
         const app = getSelectedApp();
         if (!app) return;
         const cfg = state.db.remote_configs[app.id];
-        $('remoteAppTitle').textContent = `${app.icon_emoji || '🎮'} ${app.name} — Uzaktan Oyun Ekonomisi (Remote Config)`;
+        $('remoteAppTitle').innerHTML = `${renderAppIconHtml(app, 'app-title-icon')} ${escapeHtml(app.name)} — Uzaktan Oyun Ekonomisi (Remote Config)`;
 
         $('rcStartingLives').value = cfg.starting_lives ?? 5;
         $('rcStartingCoins').value = cfg.starting_coins ?? 25;
@@ -1245,7 +1257,7 @@
         const app = getSelectedApp();
         if (!app) return;
         const ann = state.db.announcements[app.id];
-        $('annAppTitle').textContent = `${app.icon_emoji || '🎮'} ${app.name} — Duyuru, Bakım & Zorunlu Güncelleme`;
+        $('annAppTitle').innerHTML = `${renderAppIconHtml(app, 'app-title-icon')} ${escapeHtml(app.name)} — Duyuru, Bakım &amp; Zorunlu Güncelleme`;
 
         $('annEnabledToggle').checked = Boolean(ann.announcement_enabled);
         $('annIdInput').value = ann.announcement_id || 'duyuru_v1';
@@ -1353,7 +1365,7 @@
                 <tr>
                     <td>
                         <div style="display:flex; align-items:center; gap:10px;">
-                            <span style="font-size:1.35rem;">${escapeHtml(a.icon_emoji || '🎮')}</span>
+                            ${renderAppIconHtml(a, 'app-table-icon')}
                             <div>
                                 <strong>${escapeHtml(a.name)}</strong>
                                 ${isSel ? '<span class="badge badge-emerald" style="margin-left:6px;">Seçili</span>' : ''}
