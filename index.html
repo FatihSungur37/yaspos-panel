@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uygulama Yönetim Paneli — Çoklu Oyun &amp; LiveOps Merkezi</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- Bildirim (Toast) Alanı -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- ===================================================================
+         1. GÜVENLİ YÖNETİCİ GİRİŞ EKRANI (LOGIN)
+         =================================================================== -->
+    <section id="loginScreen" class="auth-screen">
+        <div class="auth-card">
+            <div class="auth-top-actions">
+                <div id="loginModeBadge" class="mode-pill local">
+                    <span class="status-dot"></span>
+                    <span>Yerel Önizleme Modu</span>
+                </div>
+                <button type="button" id="themeToggleLogin" class="icon-btn" title="Temayı Değiştir">☀️</button>
+            </div>
+
+            <div class="auth-brand">
+                <div class="brand-logo">🚀</div>
+                <div>
+                    <h1>Uygulama Yönetim Paneli</h1>
+                    <p>Çoklu Mobil Oyun &amp; LiveOps Kontrol Merkezi</p>
+                </div>
+            </div>
+
+            <div id="loginDemoBox" class="auth-demo-box">
+                <div>
+                    <div><strong>Hızlı Yerel Giriş Bilgileri:</strong></div>
+                    <div>E-posta: <code id="demoEmailCode">admin@uygulamapaneli.com</code></div>
+                    <div>Şifre: <code id="demoPassCode">Admin2026!</code></div>
+                </div>
+                <button type="button" id="btnFillDemoCreds" class="btn btn-secondary btn-sm">Otomatik Doldur</button>
+            </div>
+
+            <div id="loginCloudHintBox" class="auth-demo-box hidden">
+                <div>
+                    <div><strong>Canlı Supabase Bulut Modu Aktif</strong></div>
+                    <div>Supabase <em>Authentication → Users</em> yönetici hesabınızla giriş yapın.</div>
+                </div>
+                <button type="button" id="btnQuickLocalFallback" class="btn btn-secondary btn-sm">Yerel Önizleme Moduna Geç</button>
+            </div>
+
+            <div id="loginError" class="auth-error hidden"></div>
+
+            <form id="loginForm" autocomplete="on">
+                <div class="form-group">
+                    <label class="form-label" for="loginEmail">Yönetici E-posta Adresi</label>
+                    <input type="email" id="loginEmail" class="form-control" placeholder="admin@uygulamapaneli.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="loginPassword">Şifre</label>
+                    <div class="input-wrap">
+                        <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" required style="padding-right:64px;">
+                        <button type="button" id="btnTogglePass" class="input-action-btn">Göster</button>
+                    </div>
+                </div>
+
+                <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block" style="margin-top:8px; padding:12px;">
+                    Güvenli Giriş Yap →
+                </button>
+            </form>
+
+            <p class="form-hint" style="text-align:center; margin-top:16px;">
+                Bilgisayarınızda anında yerel önizleme ile çalışır. Giriş yaptıktan sonra <strong>Bulut &amp; Ayarlar</strong> sekmesinden ücretsiz Supabase hesabınıza canlı bağlayabilirsiniz.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===================================================================
+         2. ANA YÖNETİM PANELİ EKRANI (DASHBOARD)
+         =================================================================== -->
+    <div id="dashboardScreen" class="app-layout hidden">
+        <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+        <!-- Sol Gezinme Menüsü (Sidebar) -->
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <div class="brand-logo">🚀</div>
+                <div class="sidebar-brand-text">
+                    <h2>LiveOps Paneli</h2>
+                    <span>Çoklu Oyun Yönetimi</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section-title">Seçili Uygulama Modülleri</div>
+                <button type="button" class="nav-btn active" data-tab="analytics">
+                    <span class="nav-icon">📊</span>
+                    <span>Canlı İstatistik</span>
+                </button>
+                <button type="button" class="nav-btn" data-tab="ads">
+                    <span class="nav-icon">💰</span>
+                    <span>Reklam &amp; Gelir (VIP)</span>
+                    <span id="adsStatusNavBadge" class="nav-badge test">TEST</span>
+                </button>
+                <button type="button" class="nav-btn" data-tab="remote">
+                    <span class="nav-icon">⚙️</span>
+                    <span>Oyun Ayarları</span>
+                </button>
+                <button type="button" class="nav-btn" data-tab="announcements">
+                    <span class="nav-icon">📣</span>
+                    <span>Duyuru &amp; Güncelleme</span>
+                    <span id="annStatusNavBadge" class="nav-badge">PASİF</span>
+                </button>
+
+                <div class="nav-section-title">Platform &amp; Bulut</div>
+                <button type="button" class="nav-btn" data-tab="apps">
+                    <span class="nav-icon">📱</span>
+                    <span>Uygulamalar &amp; API Key</span>
+                    <span id="appsCountBadge" class="nav-badge">1</span>
+                </button>
+                <button type="button" class="nav-btn" data-tab="settings">
+                    <span class="nav-icon">☁️</span>
+                    <span>Supabase Bulut &amp; Ayarlar</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="admin-chip">
+                    <div id="adminAvatarInitial" class="admin-avatar">A</div>
+                    <div class="admin-meta">
+                        <strong id="adminEmailDisplay">admin@uygulamapaneli.com</strong>
+                        <span>Tam Yetkili Yönetici</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Sağ İçerik Gövdesi -->
+        <div class="main-wrapper">
+            <!-- Üst Menü (Topbar): Çoklu Uygulama Seçici, Tema ve Güvenli Çıkış Yap -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" id="mobileMenuBtn" class="icon-btn mobile-menu-btn" title="Menüyü Aç">☰</button>
+
+                    <div class="app-selector-group">
+                        <span id="topAppEmoji" class="app-selector-emoji">🐱</span>
+                        <select id="topAppSelect" class="app-selector-select" aria-label="Aktif Uygulamayı Seç"></select>
+                        <div class="app-meta-badges">
+                            <span id="topPlatformBadge" class="badge badge-accent">Android</span>
+                            <span id="topVersionBadge" class="badge badge-emerald">v2.8.0</span>
+                        </div>
+                    </div>
+
+                    <button type="button" id="btnOpenNewAppTop" class="btn btn-primary btn-sm">
+                        + Yeni Uygulama Ekle
+                    </button>
+                </div>
+
+                <div class="topbar-right">
+                    <div id="topModeBadge" class="mode-pill local">
+                        <span class="status-dot"></span>
+                        <span>Yerel Önizleme Modu</span>
+                    </div>
+                    <button type="button" id="themeToggleTop" class="icon-btn" title="Koyu / Açık Tema">☀️</button>
+                    <button type="button" id="btnLogoutTop" class="btn btn-danger btn-sm" title="Oturumu Güvenli Kapat">
+                        🚪 Çıkış Yap
+                    </button>
+                </div>
+            </header>
+
+            <!-- Seçili Uygulama Hızlı Paket & App Key Çubuğu -->
+            <div class="app-context-bar">
+                <div class="context-items">
+                    <span class="context-item">
+                        📦 Paket Adı: <code id="ctxPackageName">com.popandsavestudio.poptosave</code>
+                    </span>
+                    <span class="context-item">
+                        🔑 App Key: <code id="ctxAppKey">pts_live_popandsave_2026_key9x4m2</code>
+                        <button type="button" id="btnCopyCtxKey" class="btn btn-secondary btn-sm" style="padding:3px 9px; font-size:0.75rem;">Kopyala</button>
+                    </span>
+                </div>
+                <span style="color:var(--text-muted); font-size:0.78rem;">APK güncellemeden uzaktan anlık yönetim aktif</span>
+            </div>
+
+            <!-- ===============================================================
+                 ANA SEKME İÇERİKLERİ
+                 =============================================================== -->
+            <main class="content-area">
+
+                <!-- 1) CANLI İSTATİSTİK SEKMESİ -->
+                <section id="tab-analytics" class="tab-section">
+                    <div class="page-header">
+                        <div>
+                            <h1 id="analyticsAppTitle">🐱 Pop &amp; Save — Canlı Performans &amp; Telemetri</h1>
+                            <p>Seçili uygulama için günlük aktif oyuncu, açılış, reklam gösterimi, VIP dönüşüm ve bölüm zorluk analizleri.</p>
+                        </div>
+                        <div class="header-actions">
+                            <button type="button" id="btnSimulateEvent" class="btn btn-emerald">
+                                ⚡ Canlı Test Olayı Simüle Et
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 4 Ana KPI Kartı -->
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-title">Günlük Aktif Kullanıcı (DAU)</span>
+                                <span class="kpi-icon" style="background:var(--emerald-soft); color:var(--emerald);">👥</span>
+                            </div>
+                            <div id="kpiDau" class="kpi-value">0</div>
+                            <div id="kpiDauSub" class="kpi-sub">Tekil oyuncu cihazı</div>
+                        </div>
+
+                        <div class="kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-title">Toplam Uygulama Açılışı</span>
+                                <span class="kpi-icon" style="background:var(--accent-soft); color:var(--accent);">🚀</span>
+                            </div>
+                            <div id="kpiOpens" class="kpi-value">0</div>
+                            <div class="kpi-sub"><span class="badge badge-emerald">+14% Haftalık Trend</span></div>
+                        </div>
+
+                        <div class="kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-title">Toplam Reklam Gösterimi</span>
+                                <span class="kpi-icon" style="background:var(--sky-soft); color:var(--sky);">🎬</span>
+                            </div>
+                            <div id="kpiAds" class="kpi-value">0</div>
+                            <div id="kpiAdsSub" class="kpi-sub">Ödüllü &amp; Geçiş dağılımı</div>
+                        </div>
+
+                        <div class="kpi-card">
+                            <div class="kpi-top">
+                                <span class="kpi-title">VIP Paket Satın Alma</span>
+                                <span class="kpi-icon" style="background:var(--amber-soft); color:var(--amber);">👑</span>
+                            </div>
+                            <div id="kpiVip" class="kpi-value">0</div>
+                            <div id="kpiVipSub" class="kpi-sub">Tahmini Brüt: ₺0,00</div>
+                        </div>
+                    </div>
+
+                    <!-- Grafikler Satırı -->
+                    <div class="grid-2">
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header">
+                                <div class="card-title-group">
+                                    <h3>📈 Son 7 Günlük Oyuncu &amp; Açılış Trendi</h3>
+                                    <p>Günlük tekil oyuncu (DAU) ve toplam oturum sayısı karşılaştırması</p>
+                                </div>
+                            </div>
+                            <div id="sevenDayChartBox" class="chart-box"></div>
+                        </div>
+
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header">
+                                <div class="card-title-group">
+                                    <h3>💰 Son 7 Günlük Reklam &amp; VIP Satış Grafiği</h3>
+                                    <p>Günlük reklam gösterimi ve VIP paket satın alma trendi</p>
+                                </div>
+                            </div>
+                            <div id="sevenDayAdVipChartBox" class="chart-box"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header">
+                                <div class="card-title-group">
+                                    <h3>🔥 En Çok Zorlanılan Bölümler</h3>
+                                    <p>Oyuncuların en fazla can kaybettiği / takıldığı bölümler</p>
+                                </div>
+                            </div>
+                            <div id="hardestLevelsBox"></div>
+                        </div>
+
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header">
+                                <div class="card-title-group">
+                                    <h3>🎯 Reklam Türü Gösterim Dağılımı</h3>
+                                    <p>Ödüllü Video, Geçiş (Interstitial) ve Banner oranları</p>
+                                </div>
+                            </div>
+                            <div id="adBreakdownBox"></div>
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-bottom:0;">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <h3>⚡ Son Gelen Canlı Telemetri Olayları</h3>
+                                <p>Unity oyun istemcisinden gelen son aktivite kayıtları</p>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Olay</th>
+                                        <th>Oyuncu Cihaz</th>
+                                        <th>Detay</th>
+                                        <th>Sürüm</th>
+                                        <th>Zaman</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentEventsTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2) REKLAM & GELİR (VIP) SEKMESİ -->
+                <section id="tab-ads" class="tab-section hidden">
+                    <div class="page-header">
+                        <div>
+                            <h1 id="adsAppTitle">💰 Uzaktan Reklam &amp; VIP Gelir Kontrolü</h1>
+                            <p>APK güncellemesi yayınlamadan tüm reklamları açıp kapatın, sıklığı ve VIP fiyat/kampanyasını değiştirin.</p>
+                        </div>
+                    </div>
+
+                    <form id="adsForm" class="grid-preview-layout">
+                        <div>
+                            <!-- 3 Kademeli Ban Korumalı Reklam Modu Şalteri -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>🛡️ 3 Kademeli Reklam Modu (AdMob Ban Koruması)</h3>
+                                        <p>Geliştirme ve test sırasında AdMob hesabınızı ban riskinden korumak için varsayılan olarak güvenli Test Modu aktiftir</p>
+                                    </div>
+                                </div>
+
+                                <div class="ad-mode-grid" role="radiogroup" aria-label="3 Kademeli Reklam Modu">
+                                    <label class="ad-mode-card" data-mode="off">
+                                        <input type="radio" id="adModeOff" name="adModeRadio" value="off">
+                                        <div class="ad-mode-card-top">
+                                            <span class="ad-mode-icon">⛔</span>
+                                            <span class="ad-mode-pill">1. KAPALI</span>
+                                        </div>
+                                        <h4>1. Kapalı</h4>
+                                        <p class="ad-mode-sub">Reklam Gösterme</p>
+                                        <p class="ad-mode-desc">Oyunda hiçbir reklam çağrılmaz (0 gösterim).</p>
+                                    </label>
+
+                                    <label class="ad-mode-card is-test" data-mode="test">
+                                        <input type="radio" id="adModeTest" name="adModeRadio" value="test" checked>
+                                        <div class="ad-mode-card-top">
+                                            <span class="ad-mode-icon">🧪</span>
+                                            <span class="ad-mode-pill">2. GÜVENLİ</span>
+                                        </div>
+                                        <h4>2. Test Modu (Güvenli)</h4>
+                                        <p class="ad-mode-sub">Sadece Google Resmi Test Reklamları</p>
+                                        <p class="ad-mode-desc">Kendi cihazınızda test ederken ban riski sıfırdır.</p>
+                                    </label>
+
+                                    <label class="ad-mode-card" data-mode="live">
+                                        <input type="radio" id="adModeLive" name="adModeRadio" value="live">
+                                        <div class="ad-mode-card-top">
+                                            <span class="ad-mode-icon">🚀</span>
+                                            <span class="ad-mode-pill">3. CANLI</span>
+                                        </div>
+                                        <h4>3. Canlı Yayın</h4>
+                                        <p class="ad-mode-sub">Gerçek AdMob ID'leri</p>
+                                        <p class="ad-mode-desc">Google Play / App Store yayını için gerçek reklamlar.</p>
+                                    </label>
+                                </div>
+
+                                <div id="adModeGuardBanner" class="ad-mode-banner mode-test" style="margin-bottom:16px;">
+                                    🧪 <strong>Güvenli Test Modu Aktif:</strong> Gerçek AdMob ID'leriniz girili olsa bile oyun yalnızca Google'ın resmi test reklam ID'lerini kullanır. Ban riski yoktur.
+                                </div>
+
+                                <div class="form-grid-3" style="margin-bottom:14px;">
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="adsInterstitialEvery">Geçiş Reklamı Sıklığı (Bölüm)</label>
+                                        <input type="number" id="adsInterstitialEvery" class="form-control" min="1" max="50" value="3">
+                                        <div class="form-hint">Kaç bölüm kazanmada bir çıksın?</div>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="adsInterstitialStart">Geçiş Başlangıç Bölümü</label>
+                                        <input type="number" id="adsInterstitialStart" class="form-control" min="0" max="500" value="20">
+                                        <div class="form-hint">İlk kaç bölüm reklamsız olsun?</div>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="adsNetworkSelect">Birincil Reklam Ağı</label>
+                                        <select id="adsNetworkSelect" class="form-control">
+                                            <option value="AdMob">Google AdMob</option>
+                                            <option value="UnityAds">Unity Ads</option>
+                                            <option value="Hybrid">Hibrit (AdMob + Unity Yedekli)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="switch-row">
+                                        <div class="switch-info">
+                                            <h4>Ödüllü Video Reklamlar</h4>
+                                            <p>2X Altın, +1 İğne, Ücretsiz İpucu ve Can</p>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="adsRewardedToggle" checked>
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="switch-row">
+                                        <div class="switch-info">
+                                            <h4>Alt Banner Reklam</h4>
+                                            <p>Ekran altı sabit şerit reklam gösterimi</p>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="adsBannerToggle">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- AdMob & Unity Ads Birim Kimlikleri -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>📡 Google AdMob &amp; Unity Ads Reklam Birim ID'leri</h3>
+                                        <p>Oyun açılışında reklam yöneticisi buradaki güncel ID'leri çeker</p>
+                                    </div>
+                                    <button type="button" id="btnFillTestAdmob" class="btn btn-secondary btn-sm">
+                                        Google Test ID'lerini Doldur
+                                    </button>
+                                </div>
+
+                                <div class="form-grid-2" style="margin-bottom:16px;">
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="admobAppId">AdMob App ID</label>
+                                        <input type="text" id="admobAppId" class="form-control" placeholder="ca-app-pub-xxxx~yyyy">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="admobBannerId">AdMob Banner ID</label>
+                                        <input type="text" id="admobBannerId" class="form-control" placeholder="ca-app-pub-xxxx/banner">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="admobInterstitialId">AdMob Interstitial (Geçiş) ID</label>
+                                        <input type="text" id="admobInterstitialId" class="form-control" placeholder="ca-app-pub-xxxx/interstitial">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="admobRewardedId">AdMob Rewarded (Ödüllü) ID</label>
+                                        <input type="text" id="admobRewardedId" class="form-control" placeholder="ca-app-pub-xxxx/rewarded">
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="unityGameId">Unity Ads Game ID</label>
+                                        <input type="text" id="unityGameId" class="form-control" placeholder="5729401">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="unityBannerId">Unity Banner Placement ID</label>
+                                        <input type="text" id="unityBannerId" class="form-control" placeholder="Banner_Android">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="unityInterstitialId">Unity Interstitial Placement ID</label>
+                                        <input type="text" id="unityInterstitialId" class="form-control" placeholder="Interstitial_Android">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="unityRewardedId">Unity Rewarded Placement ID</label>
+                                        <input type="text" id="unityRewardedId" class="form-control" placeholder="Rewarded_Android">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Reklamları Kaldır (VIP) Paketi -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>👑 "Reklamları Kaldır (VIP)" Paketi &amp; Kampanya Ayarları</h3>
+                                        <p>Oyun içi mağaza ekranındaki VIP paket fiyatını, hediye altını ve indirim etiketini yönetin</p>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="vipProductId">Google Play / App Store Ürün ID</label>
+                                        <input type="text" id="vipProductId" class="form-control" placeholder="com.popandsave.removeads">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="vipPriceInput">Gösterilecek VIP Paket Fiyatı</label>
+                                        <input type="text" id="vipPriceInput" class="form-control" placeholder="₺79,99">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="vipBonusCoinsInput">VIP Satın Alma Hediye Altını</label>
+                                        <input type="number" id="vipBonusCoinsInput" class="form-control" min="0" step="10" value="250">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="vipCampaignTagInput">Kampanya Etiketi (Rozet)</label>
+                                        <input type="text" id="vipCampaignTagInput" class="form-control" placeholder="%40 İNDİRİM • BAŞLANGIÇ VIP">
+                                    </div>
+                                </div>
+
+                                <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                                    <button type="submit" class="btn btn-primary">
+                                        💾 Reklam &amp; VIP Ayarlarını Kaydet ve Yayınla
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sağ: Oyun İçi VIP Kartı Canlı Telefon Önizlemesi -->
+                        <div class="phone-mockup">
+                            <div class="phone-notch"></div>
+                            <div style="font-size:0.75rem; text-align:center; opacity:0.75; margin-bottom:12px;">
+                                CANLI OYUN İÇİ MAĞAZA ÖNİZLEMESİ
+                            </div>
+                            <div class="phone-screen-card">
+                                <div id="previewVipTag" class="vip-tag-preview">%40 İNDİRİM • BAŞLANGIÇ VIP</div>
+                                <div style="font-size:2.3rem; margin:4px 0;">👑</div>
+                                <h4 style="font-size:1.15rem; font-weight:800; margin-bottom:6px;">Başlangıç VIP Paketi</h4>
+                                <p id="previewVipBonus" style="font-size:0.84rem; color:#cbd5e1; margin-bottom:10px;">
+                                    +250 Hediye Altın &amp; %100 Reklamsız VIP Oyun!
+                                </p>
+                                <div style="background:rgba(255,255,255,0.07); border-radius:10px; padding:7px; font-size:0.76rem; color:#fde047;">
+                                    Reklamsız • VIP +1 İğne • VIP 2X/3X Ödül
+                                </div>
+                                <div id="previewVipPriceBtn" class="vip-price-btn-preview">
+                                    Tek Dokunuşla Satın Al (₺79,99)
+                                </div>
+                            </div>
+                            <div id="previewAdsMasterState" style="margin-top:14px; text-align:center; font-size:0.78rem; font-weight:700; color:#4ade80;">
+                                Reklamlar AKTİF • 3 Bölümde Bir Geçiş Reklamı
+                            </div>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- 3) OYUN AYARLARI (REMOTE CONFIG) SEKMESİ -->
+                <section id="tab-remote" class="tab-section hidden">
+                    <div class="page-header">
+                        <div>
+                            <h1 id="remoteAppTitle">⚙️ Uzaktan Oyun Ekonomisi (Remote Config)</h1>
+                            <p>Başlangıç can/altın dengesini, bölüm ödül çarpanını, ipucu maliyetini ve özel JSON parametrelerini anında güncelleyin.</p>
+                        </div>
+                    </div>
+
+                    <form id="remoteConfigForm">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title-group">
+                                    <h3>💎 Temel Oyun Ekonomisi ve Denge Parametreleri</h3>
+                                    <p>Oyuncular oyunu açtığında bu değerler otomatik uygulanır (çevrimdışı önbellek destekli)</p>
+                                </div>
+                            </div>
+
+                            <div class="form-grid-3">
+                                <div class="form-group">
+                                    <label class="form-label" for="rcStartingLives">Başlangıç / Maksimum Can Sayısı</label>
+                                    <input type="number" id="rcStartingLives" class="form-control" min="1" max="99" value="5">
+                                    <div class="form-hint">Pop &amp; Save varsayılanı: 5 Can</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="rcStartingCoins">Başlangıç Altın Miktarı</label>
+                                    <input type="number" id="rcStartingCoins" class="form-control" min="0" max="100000" value="25">
+                                    <div class="form-hint">Yeni oyuncuya verilen ilk altın</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="rcRewardMultiplier">Bölüm Sonu Ödül Çarpanı (x)</label>
+                                    <input type="number" id="rcRewardMultiplier" class="form-control" min="0.1" max="20" step="0.1" value="1.0">
+                                    <div class="form-hint">Ör: Hafta sonu 2X altın etkinliği için 2.0</div>
+                                </div>
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label class="form-label" for="rcHintCost">İpucu Maliyeti (Altın)</label>
+                                    <input type="number" id="rcHintCost" class="form-control" min="0" max="10000" value="45">
+                                </div>
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label class="form-label" for="rcBonusPinCost">Ekstra (+1) İğne Maliyeti (Altın)</label>
+                                    <input type="number" id="rcBonusPinCost" class="form-control" min="0" max="10000" value="60">
+                                </div>
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label class="form-label" for="rcHeartRegen">Can Yenilenme Süresi (Saniye)</label>
+                                    <input type="number" id="rcHeartRegen" class="form-control" min="5" max="7200" value="120">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid-2">
+                            <!-- Görsel Anahtar-Değer Düzenleyici -->
+                            <div class="card" style="margin-bottom:0;">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>🧩 Esnek Anahtar-Değer (Key-Value) Ayarları</h3>
+                                        <p>Unity içinden <code>AppPanelConnector.Instance.GetCustomString("anahtar")</code> ile okunur</p>
+                                    </div>
+                                    <button type="button" id="btnAddKvRow" class="btn btn-secondary btn-sm">
+                                        + Yeni Parametre Ekle
+                                    </button>
+                                </div>
+                                <div id="kvRowsContainer" class="kv-list"></div>
+                            </div>
+
+                            <!-- Ham JSON Düzenleyici -->
+                            <div class="card" style="margin-bottom:0;">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>{ } Özel JSON Görünümü</h3>
+                                        <p>Anahtar-değer listesiyle çift yönlü canlı senkronize çalışır</p>
+                                    </div>
+                                    <span id="jsonStatusHint" style="font-size:0.78rem; font-weight:700; color:var(--emerald);">✓ Geçerli JSON formatı</span>
+                                </div>
+                                <textarea id="rcCustomJson" class="form-control code-textarea" rows="8"></textarea>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                            <button type="submit" class="btn btn-primary">
+                                💾 Oyun Ayarlarını (Remote Config) Kaydet ve Yayınla
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- 4) DUYURU, BAKIM MODU & ZORUNLU GÜNCELLEME SEKMESİ -->
+                <section id="tab-announcements" class="tab-section hidden">
+                    <div class="page-header">
+                        <div>
+                            <h1 id="annAppTitle">📣 Duyuru, Bakım Modu &amp; Zorunlu Güncelleme</h1>
+                            <p>Oyunculara açılışta anlık duyuru gösterin, sunucu bakım ekranı açın veya eski sürümleri Google Play'e yönlendirin.</p>
+                        </div>
+                    </div>
+
+                    <form id="announcementsForm" class="grid-preview-layout">
+                        <div>
+                            <!-- Anlık Duyuru -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>🔔 Uygulama Açılış Duyuru Penceresi</h3>
+                                        <p>Yeni etkinlik, turnuva veya haberleri tüm oyunculara anında gösterin</p>
+                                    </div>
+                                </div>
+
+                                <div class="switch-row" style="margin-bottom:15px;">
+                                    <div class="switch-info">
+                                        <h4>Anlık Duyuru Penceresini Göster</h4>
+                                        <p>Aktif olduğunda oyun açılışında şık Türkçe duyuru kartı açılır.</p>
+                                    </div>
+                                    <label class="toggle-switch accent">
+                                        <input type="checkbox" id="annEnabledToggle">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="annTitleInput">Duyuru Başlığı</label>
+                                        <input type="text" id="annTitleInput" class="form-control" placeholder="Yeni Sezon Başladı!">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="annIdInput">Duyuru Kimliği (Kampanya Kodu)</label>
+                                        <input type="text" id="annIdInput" class="form-control" placeholder="pop_save_280_welcome">
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label" for="annMessageInput">Duyuru Mesajı</label>
+                                    <textarea id="annMessageInput" class="form-control" rows="3" placeholder="Oyunculara gösterilecek açıklama metni..."></textarea>
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="annBtnTextInput">Buton Yazısı</label>
+                                        <input type="text" id="annBtnTextInput" class="form-control" placeholder="Hemen Oyna">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0;">
+                                        <label class="form-label" for="annBtnUrlInput">Buton Linki (İsteğe Bağlı URL)</label>
+                                        <input type="text" id="annBtnUrlInput" class="form-control" placeholder="https://... (Boşsa pencereyi kapatır)">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Bakım Modu -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>🛠️ Bakım Modu Kontrolü</h3>
+                                        <p>Açıldığında oyun girişini geçici olarak durdurur ve bakım mesajını gösterir</p>
+                                    </div>
+                                </div>
+
+                                <div class="switch-row" style="margin-bottom:14px;">
+                                    <div class="switch-info">
+                                        <h4>Bakım Modunu Aktif Et</h4>
+                                        <p>Kritik sunucu geçişlerinde veya büyük güncellemelerde kullanın.</p>
+                                    </div>
+                                    <label class="toggle-switch danger">
+                                        <input type="checkbox" id="maintModeToggle">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label class="form-label" for="maintMessageInput">Bakım Modu Oyuncu Mesajı</label>
+                                    <textarea id="maintMessageInput" class="form-control" rows="2"></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Zorunlu Güncelleme -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>🚀 Minimum Sürüm &amp; Zorunlu Güncelleme</h3>
+                                        <p>Belirlediğiniz sürümün altındaki eski APK kullanıcılarını doğrudan Google Play sayfasına yönlendirir</p>
+                                    </div>
+                                </div>
+
+                                <div class="switch-row" style="margin-bottom:14px;">
+                                    <div class="switch-info">
+                                        <h4>Zorunlu Güncelleme Kontrolünü Aktif Et</h4>
+                                        <p>Oyunun sürümü Minimum Sürüm'den küçükse güncelleme ekranı zorunlu açılır.</p>
+                                    </div>
+                                    <label class="toggle-switch danger">
+                                        <input type="checkbox" id="forceUpdateToggle">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="minVersionInput">Minimum Zorunlu Sürüm</label>
+                                        <input type="text" id="minVersionInput" class="form-control" placeholder="2.8.0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="storeRedirectUrlInput">Google Play / Mağaza Linki</label>
+                                        <input type="text" id="storeRedirectUrlInput" class="form-control" placeholder="https://play.google.com/store/apps/details?id=...">
+                                    </div>
+                                </div>
+
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label class="form-label" for="forceUpdateMsgInput">Güncelleme Çağrı Mesajı</label>
+                                    <textarea id="forceUpdateMsgInput" class="form-control" rows="2"></textarea>
+                                </div>
+
+                                <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                                    <button type="submit" class="btn btn-primary">
+                                        💾 Duyuru &amp; Sürüm Ayarlarını Kaydet ve Yayınla
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sağ: Canlı Mobil Açılış Penceresi Önizlemesi -->
+                        <div class="phone-mockup">
+                            <div class="phone-notch"></div>
+                            <div style="font-size:0.75rem; text-align:center; opacity:0.75; margin-bottom:12px;">
+                                OYUN AÇILIŞ EKRANI CANLI ÖNİZLEME
+                            </div>
+                            <div class="phone-screen-card" style="padding:22px 18px;">
+                                <div id="previewPopupBadge" class="vip-tag-preview">✅ NORMAL AKIŞ</div>
+                                <h4 id="previewPopupTitle" style="font-size:1.12rem; font-weight:800; margin:8px 0;">
+                                    Oyuncular Doğrudan Oyuna Girer
+                                </h4>
+                                <p id="previewPopupMsg" style="font-size:0.84rem; color:#cbd5e1; line-height:1.5; margin-bottom:16px;">
+                                    Şu anda aktif bir bakım modu, zorunlu güncelleme veya açılış duyurusu açık değil.
+                                </p>
+                                <div id="previewPopupBtn" class="vip-price-btn-preview" style="font-size:0.95rem; box-shadow:none;">
+                                    Oyuna Başla
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- 5) ÇOKLU UYGULAMA & UNITY BAĞLANTI SEKMESİ -->
+                <section id="tab-apps" class="tab-section hidden">
+                    <div class="page-header">
+                        <div>
+                            <h1>📱 Çoklu Uygulama &amp; API Anahtarı (App Key) Yönetimi</h1>
+                            <p>Sınırsız sayıda mobil oyun ve uygulama ekleyin; her birini bağımsız App Key ile tek panelden yönetin.</p>
+                        </div>
+                        <div class="header-actions">
+                            <button type="button" id="btnOpenNewAppTab" class="btn btn-primary">
+                                + Yeni Uygulama / Oyun Ekle
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <h3>🎮 Kayıtlı Uygulamalar ve Oyunlar</h3>
+                                <p>İlk uygulama olarak <strong>Pop &amp; Save</strong> hazır tanımlıdır. İstediğiniz uygulamaya "Yönet" ile geçebilirsiniz.</p>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Uygulama &amp; Paket Adı</th>
+                                        <th>Platform</th>
+                                        <th>Aktif Sürüm</th>
+                                        <th>Benzersiz App Key (API Anahtarı)</th>
+                                        <th>İşlemler</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="appsListTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title-group">
+                                <h3>🔌 Seçili Uygulama İçin Unity Inspector Bağlantı Bilgileri</h3>
+                                <p>Unity projenizdeki <code>AppPanelConnector.cs</code> bileşenine yapıştıracağınız hazır değerler</p>
+                            </div>
+                        </div>
+
+                        <div class="form-grid-3">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label">Panel API URL (Yerel veya Supabase URL)</label>
+                                <div style="display:flex; gap:8px;">
+                                    <input type="text" id="sdkInspectorUrl" class="form-control" readonly>
+                                    <button type="button" id="btnCopySdkUrl" class="btn btn-secondary btn-sm">Kopyala</button>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label">App Key (Seçili Uygulama Anahtarı)</label>
+                                <div style="display:flex; gap:8px;">
+                                    <input type="text" id="sdkInspectorAppKey" class="form-control" readonly>
+                                    <button type="button" id="btnCopySdkAppKey" class="btn btn-secondary btn-sm">Kopyala</button>
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label">Supabase Public Anon Key</label>
+                                <input type="text" id="sdkInspectorAnonKey" class="form-control" readonly>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 6) SUPABASE BULUT BAĞLANTISI & AYARLAR SEKMESİ -->
+                <section id="tab-settings" class="tab-section hidden">
+                    <div class="page-header">
+                        <div>
+                            <h1>☁️ Supabase Bulut Bağlantısı &amp; Panel Ayarları</h1>
+                            <p>Paneliniz yerel önizleme modunda anında çalışır; buraya ücretsiz Supabase bilgilerinizi girerek canlı buluta geçebilirsiniz.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid-2">
+                        <div class="card" style="margin-bottom:0;">
+                            <div class="card-header">
+                                <div class="card-title-group">
+                                    <h3>⚡ Canlı Supabase Veritabanı Bağlantısı</h3>
+                                    <p>Önce Supabase SQL Editor'de <code>supabase_schema.sql</code> dosyasını çalıştırın, ardından URL ve Key girin</p>
+                                </div>
+                            </div>
+
+                            <form id="supabaseSettingsForm">
+                                <div class="form-group">
+                                    <label class="form-label" for="supabaseUrlInput">Supabase Project URL</label>
+                                    <input type="url" id="supabaseUrlInput" class="form-control" placeholder="https://ornekproje.supabase.co">
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label" for="supabaseKeyTypeSelect">Anahtar Türü</label>
+                                    <select id="supabaseKeyTypeSelect" class="form-control">
+                                        <option value="anon">Publishable / Anon Public Key (+ Supabase Admin E-posta/Şifre ile RLS Güvenli Giriş)</option>
+                                        <option value="service">Secret / Service Role Key (Tam Yetkili Doğrudan Yönetim)</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label" for="supabaseKeyInput">Supabase Publishable / Anon Key</label>
+                                    <input type="password" id="supabaseKeyInput" class="form-control" placeholder="sb_publishable_... veya eyJhbGciOiJIUzI1NiIs...">
+                                </div>
+
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="supabaseAdminEmail">Supabase Admin E-posta (Anon Key için)</label>
+                                        <input type="email" id="supabaseAdminEmail" class="form-control" placeholder="admin@studyo.com">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="supabaseAdminPass">Supabase Admin Şifre</label>
+                                        <input type="password" id="supabaseAdminPass" class="form-control" placeholder="••••••••">
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
+                                    <button type="submit" id="btnConnectSupabase" class="btn btn-emerald">
+                                        Bağlantıyı Test Et &amp; Canlı Buluta Geç
+                                    </button>
+                                    <button type="button" id="btnSwitchLocalMode" class="btn btn-secondary">
+                                        Yerel Önizleme Moduna Dön
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:20px;">
+                            <div class="card" style="margin-bottom:0;">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>🔐 Yerel Yönetici Giriş Bilgilerini Güncelle</h3>
+                                        <p>Yerel önizleme modunda giriş yaparken kullanılan yönetici hesabı</p>
+                                    </div>
+                                </div>
+                                <form id="localAdminForm">
+                                    <div class="form-group">
+                                        <label class="form-label" for="localAdminEmailInput">Yönetici E-posta</label>
+                                        <input type="email" id="localAdminEmailInput" class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="localAdminPassInput">Yeni Şifre (En az 6 karakter)</label>
+                                        <input type="password" id="localAdminPassInput" class="form-control" placeholder="Yeni şifrenizi yazın" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm">Giriş Bilgilerini Güncelle</button>
+                                </form>
+                            </div>
+
+                            <div class="card" style="margin-bottom:0;">
+                                <div class="card-header">
+                                    <div class="card-title-group">
+                                        <h3>📦 Veri Yedekleme</h3>
+                                        <p>Tüm uygulama ayarlarını ve istatistikleri JSON olarak indirin</p>
+                                    </div>
+                                </div>
+                                <button type="button" id="btnExportBackup" class="btn btn-secondary">
+                                    ⬇️ Tüm Panel Verilerini JSON İndir
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ===================================================================
+         3. YENİ UYGULAMA / OYUN EKLEME MODALI
+         =================================================================== -->
+    <div id="newAppModal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>📱 Yeni Uygulama / Oyun Ekle</h3>
+                <button type="button" id="btnCloseNewAppModal" class="icon-btn" style="width:32px; height:32px;">✕</button>
+            </div>
+
+            <form id="newAppForm">
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label class="form-label" for="newAppName">Uygulama / Oyun Adı *</label>
+                        <input type="text" id="newAppName" class="form-control" placeholder="Ör: Block Blast TR" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="newAppEmoji">Uygulama İkonu</label>
+                        <select id="newAppEmoji" class="form-control">
+                            <option value="🎮">🎮 Oyun Kumandası</option>
+                            <option value="🐱">🐱 Kedi / Karakter</option>
+                            <option value="🧩">🧩 Bulmaca</option>
+                            <option value="🏎️">🏎️ Yarış / Aksiyon</option>
+                            <option value="🏰">🏰 Strateji / RPG</option>
+                            <option value="📱">📱 Mobil Uygulama</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="newAppPackage">Paket Adı (Bundle / Package ID) *</label>
+                    <input type="text" id="newAppPackage" class="form-control" placeholder="com.studyo.oyunadi" required>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label class="form-label" for="newAppPlatform">Platform</label>
+                        <select id="newAppPlatform" class="form-control">
+                            <option value="Android">Android</option>
+                            <option value="iOS">iOS</option>
+                            <option value="Android & iOS">Android &amp; iOS</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="newAppVersion">Aktif Sürüm</label>
+                        <input type="text" id="newAppVersion" class="form-control" value="1.0.0" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="newAppStoreUrl">Google Play / App Store Linki (İsteğe Bağlı)</label>
+                    <input type="url" id="newAppStoreUrl" class="form-control" placeholder="https://play.google.com/store/apps/details?id=...">
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="newAppKeyPreview">Otomatik Üretilen Benzersiz App Key</label>
+                    <input type="text" id="newAppKeyPreview" class="form-control" readonly>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" id="btnCancelNewApp" class="btn btn-secondary">İptal</button>
+                    <button type="submit" class="btn btn-primary">+ Uygulamayı Oluştur</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/default-data.js"></script>
+    <script src="js/supabase-client.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
