@@ -1,21 +1,66 @@
 /**
- * Uygulama Yönetim Paneli — Doğrudan Supabase Bulut İstemcisi (Zero-CDN Dependency)
- * Hem Anon Key + Admin Giriş Oturumu (JWT) hem de Service Role Key ile canlı çalışır.
+ * Uygulama Yönetim Paneli — Supabase Bulut İstemcisi (harici kütüphane yok)
+ * Giriş: Supabase yönetici hesabı (e-posta + şifre). Oturum süresi dolmadan kendiliğinden yenilenir.
  */
 (function (window) {
+    const TIMEOUT_MS = 20000;
+    const REFRESH_EARLY_MS = 90 * 1000;
+    const EVENT_PAGE = 1000;
+    const EVENT_MAX = 10000;
+
+    class PanelError extends Error {
+        constructor(message, code) {
+            super(message);
+            this.code = code || '';
+        }
+    }
+
+    /** Sunucudan gelen İngilizce hataları anlaşılır Türkçeye çevirir. */
+    function toPanelError(status, data, fallback) {
+        const raw = String((data && (data.error_description || data.msg || data.message)) || '');
+        const code = String((data && (data.code || data.error_code)) || '');
+        if (/invalid login credentials/i.test(raw)) return new PanelError('E-posta veya şifre hatalı.', 'LOGIN');
+        if (/email not confirmed/i.test(raw)) return new PanelError('Bu hesabın e-postası onaylanmamış. Supabase > Authentication > Users bölümünden onaylayın.', 'LOGIN');
+        if (/invalid api key/i.test(raw)) return new PanelError('Supabase anahtarı geçersiz.', 'KEY');
+        if (/jwt|token/i.test(raw) && status === 401) return new PanelError('Oturum süreniz doldu. Lütfen yeniden giriş yapın.', 'SESSION');
+        if (code === 'PGRST205' || /schema cache/i.test(raw) && /table/i.test(raw)) return new PanelError('Supabase projesine ulaşıldı ama tablolar kurulu değil. supabase_schema.sql dosyasını SQL Editor\'de çalıştırın.', 'TABLES');
+        if (code === '23505') return new PanelError(/app_key/.test(raw) ? 'Bu App Key zaten kullanılıyor. Uygulama az önce eklenmiş olabilir, listeyi kontrol edin.' : 'Bu kayıt zaten var.', 'DUPLICATE');
+        if (code === '23503') return new PanelError('Bu uygulama artık kayıtlı değil. Sayfayı yenileyin.', 'GONE');
+        if (code === '23514' || code === '22003') return new PanelError('Girilen değerlerden biri izin verilen aralığın dışında.', 'RANGE');
+        if (status === 401 || status === 403 || code === '42501') return new PanelError('Bu hesabın bu işlem için yetkisi yok.', 'FORBIDDEN');
+        if (status === 429) return new PanelError('Çok fazla deneme yapıldı. Biraz bekleyip yeniden deneyin.', 'BUSY');
+        if (status >= 500) return new PanelError(`Sunucu şu an yanıt vermiyor (${status}). Biraz sonra yeniden deneyin.`, 'SERVER');
+        return new PanelError(`${fallback || 'İşlem yapılamadı.'}${raw ? ` (${raw})` : ''}`, code);
+    }
+
+    async function timedFetch(url, options) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+        try {
+            return await fetch(url, Object.assign({ cache: 'no-store', signal: ctrl.signal }, options));
+        } catch (_) {
+            throw new PanelError('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.', 'NETWORK');
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    const readJson = (res) => res.json().catch(() => null);
+
     class SupabaseCloudAdapter {
         constructor() {
             this.projectUrl = '';
             this.apiKey = '';
-            this.accessToken = '';
+            this.session = null;            // { accessToken, refreshToken, expiresAt }
+            this.onSessionChanged = null;   // yenilenen oturumu saklamak için
+            this.readStoredSession = null;  // başka sekmenin yenilediği oturumu almak için
+            this._refreshing = null;
         }
 
-        configure(projectUrl, apiKey, accessToken) {
+        configure(projectUrl, apiKey, session) {
             this.projectUrl = (projectUrl || '').trim().replace(/\/+$/, '');
             this.apiKey = (apiKey || '').trim();
-            if (typeof accessToken === 'string') {
-                this.accessToken = accessToken;
-            }
+            this.session = session && session.accessToken ? session : null;
         }
 
         isConfigured() {
@@ -23,169 +68,220 @@
         }
 
         headers(extra) {
-            const headers = Object.assign({
-                'Content-Type': 'application/json',
-                'apikey': this.apiKey
-            }, extra || {});
-            // Yeni sb_publishable_... anahtarları JWT değildir; Authorization Bearer yalnızca
-            // oturum access_token'ı veya klasik eyJ... JWT anahtarı varsa gönderilmelidir.
-            if (this.accessToken) {
-                headers['Authorization'] = `Bearer ${this.accessToken}`;
-            } else if (this.apiKey && this.apiKey.startsWith('eyJ')) {
-                headers['Authorization'] = `Bearer ${this.apiKey}`;
-            }
+            const headers = Object.assign({ 'Content-Type': 'application/json', 'apikey': this.apiKey }, extra || {});
+            if (this.session) headers['Authorization'] = `Bearer ${this.session.accessToken}`;
             return headers;
         }
 
+        _adoptSession(data) {
+            this.session = {
+                accessToken: data.access_token,
+                refreshToken: data.refresh_token || '',
+                expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000
+            };
+            if (this.onSessionChanged) this.onSessionChanged(this.session);
+            return this.session;
+        }
+
         async signInWithPassword(email, password) {
-            const res = await fetch(`${this.projectUrl}/auth/v1/token?grant_type=password`, {
+            const res = await timedFetch(`${this.projectUrl}/auth/v1/token?grant_type=password`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'apikey': this.apiKey
-                },
+                headers: { 'Content-Type': 'application/json', 'apikey': this.apiKey },
                 body: JSON.stringify({ email, password })
             });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-                throw new Error(data.error_description || data.msg || data.message || 'Supabase yönetici girişi başarısız oldu.');
-            }
-            this.accessToken = data.access_token || '';
-            return data;
+            const data = await readJson(res);
+            if (!res.ok || !data || !data.access_token) throw toPanelError(res.status, data, 'Giriş yapılamadı.');
+            return this._adoptSession(data);
         }
 
         async signOut() {
-            if (!this.isConfigured() || !this.accessToken) return;
+            if (!this.isConfigured() || !this.session) return;
             try {
-                await fetch(`${this.projectUrl}/auth/v1/logout`, {
-                    method: 'POST',
-                    headers: this.headers()
-                });
+                // yalnızca bu cihazdaki oturum kapanır; telefondaki oturum açık kalır
+                await timedFetch(`${this.projectUrl}/auth/v1/logout?scope=local`, { method: 'POST', headers: this.headers() });
             } catch (_) {
                 // Ağ kesintisinde yerel oturum yine temizlenir
             }
-            this.accessToken = '';
+            this.session = null;
         }
 
-        async testConnection() {
-            if (!this.isConfigured()) {
-                throw new Error('Lütfen Supabase Project URL ve Anon / Service Key alanlarını doldurun.');
+        /** Oturumu yeniler. Aynı anda tek istek gider; başka sekme yenilediyse onunki kullanılır. */
+        async refreshSession(rejectedToken) {
+            if (!this._refreshing) {
+                const work = () => this._refreshOnce(rejectedToken);
+                const locks = window.navigator && window.navigator.locks;
+                this._refreshing = (locks ? locks.request('uyp_oturum_yenile', work) : work()).finally(() => { this._refreshing = null; });
             }
-            const res = await fetch(`${this.projectUrl}/rest/v1/apps?select=id,name&limit=5`, {
-                method: 'GET',
-                headers: this.headers()
-            });
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                if (res.status === 404 || err.code === 'PGRST205') {
-                    throw new Error('Supabase projesine ulaşıldı ancak tablolar henüz kurulmamış (PGRST205). Lütfen panodaki supabase_schema.sql metnini Supabase SQL Editor ekranında yapıştırıp Run butonuna basın.');
-                }
-                throw new Error(err.message || `Supabase bağlantı hatası (HTTP ${res.status}). supabase_schema.sql çalıştırıldığından emin olun.`);
-            }
-            return await res.json();
+            return this._refreshing;
         }
 
-        async fetchAllDashboardData() {
-            const [appsRes, adsRes, cfgRes, annRes, evtRes] = await Promise.all([
-                fetch(`${this.projectUrl}/rest/v1/apps?select=*&order=created_at.asc`, { headers: this.headers() }),
-                fetch(`${this.projectUrl}/rest/v1/ad_settings?select=*`, { headers: this.headers() }),
-                fetch(`${this.projectUrl}/rest/v1/remote_configs?select=*`, { headers: this.headers() }),
-                fetch(`${this.projectUrl}/rest/v1/announcements?select=*`, { headers: this.headers() }),
-                fetch(`${this.projectUrl}/rest/v1/analytics_events?select=*&order=created_at.desc&limit=1500`, { headers: this.headers() })
-            ]);
-
-            if (!appsRes.ok) {
-                const err = await appsRes.json().catch(() => ({}));
-                throw new Error(err.message || 'Supabase tabloları okunamadı. Önce supabase_schema.sql dosyasını çalıştırın.');
+        async _refreshOnce(rejectedToken) {
+            const stored = this.readStoredSession ? this.readStoredSession() : null;
+            if (stored && stored.accessToken && stored.accessToken !== rejectedToken && stored.expiresAt - Date.now() > REFRESH_EARLY_MS) {
+                this.session = stored;
+                return;
             }
-
-            const apps = await appsRes.json();
-            const adsArr = adsRes.ok ? await adsRes.json() : [];
-            const cfgArr = cfgRes.ok ? await cfgRes.json() : [];
-            const annArr = annRes.ok ? await annRes.json() : [];
-            const events = evtRes.ok ? await evtRes.json() : [];
-
-            const ad_settings = {};
-            adsArr.forEach((r) => { ad_settings[r.app_id] = r; });
-
-            const remote_configs = {};
-            cfgArr.forEach((r) => { remote_configs[r.app_id] = r; });
-
-            const announcements = {};
-            annArr.forEach((r) => { announcements[r.app_id] = r; });
-
-            return { apps, ad_settings, remote_configs, announcements, analytics_events: events };
-        }
-
-        async createApp(appPayload) {
-            const res = await fetch(`${this.projectUrl}/rest/v1/apps`, {
+            const refreshToken = (stored && stored.refreshToken) || (this.session && this.session.refreshToken);
+            if (!refreshToken) throw new PanelError('Oturum süreniz doldu. Lütfen yeniden giriş yapın.', 'SESSION');
+            const res = await timedFetch(`${this.projectUrl}/auth/v1/token?grant_type=refresh_token`, {
                 method: 'POST',
-                headers: this.headers({ 'Prefer': 'return=representation' }),
-                body: JSON.stringify({
-                    name: appPayload.name,
-                    package_name: appPayload.package_name,
-                    platform: appPayload.platform,
-                    active_version: appPayload.active_version,
-                    app_key: appPayload.app_key,
-                    store_url: appPayload.store_url,
-                    icon_emoji: appPayload.icon_emoji,
-                    accent_color: appPayload.accent_color || '#6366f1',
-                    is_active: true
-                })
+                headers: { 'Content-Type': 'application/json', 'apikey': this.apiKey },
+                body: JSON.stringify({ refresh_token: refreshToken })
             });
-            const data = await res.json().catch(() => ([]));
-            if (!res.ok) throw new Error(data.message || 'Uygulama Supabase üzerinde oluşturulamadı.');
-            return Array.isArray(data) ? data[0] : data;
+            const data = await readJson(res);
+            if (res.ok && data && data.access_token) {
+                this._adoptSession(data);
+                return;
+            }
+            if (res.status >= 500 || res.status === 429) throw toPanelError(res.status, data);
+            throw new PanelError('Oturum süreniz doldu. Lütfen yeniden giriş yapın.', 'SESSION');
+        }
+
+        async request(path, options) {
+            const opts = options || {};
+            const s = this.session;
+            if (s && s.refreshToken && s.expiresAt && s.expiresAt - Date.now() < REFRESH_EARLY_MS) await this.refreshSession(s.accessToken);
+            const send = () => timedFetch(`${this.projectUrl}/rest/v1/${path}`, {
+                method: opts.method || 'GET',
+                headers: this.headers(opts.headers),
+                body: opts.body === undefined ? undefined : JSON.stringify(opts.body)
+            });
+            let res = await send();
+            if (res.status === 401 && this.session) {
+                await this.refreshSession(this.session.accessToken);
+                res = await send();
+            }
+            return res;
+        }
+
+        async requestJson(path, options, fallback) {
+            const res = await this.request(path, options);
+            const data = await readJson(res);
+            if (!res.ok) throw toPanelError(res.status, data, fallback);
+            return data;
+        }
+
+        /** Hesap panel yöneticisi mi? (Veritabanı güncellemesi henüz yapılmadıysa null) */
+        async checkAdmin() {
+            const res = await this.request('rpc/is_panel_admin', { method: 'POST', body: {} });
+            if (res.status === 404) return null;
+            const data = await readJson(res);
+            if (!res.ok) throw toPanelError(res.status, data);
+            return data === true;
+        }
+
+        /** Ayar tablolarının hepsi okunamazsa hata verir: eksik ayarın yerine varsayılan konulmaz. */
+        async fetchAllDashboardData() {
+            const isAdmin = await this.checkAdmin();
+            if (isAdmin === false) throw new PanelError('Bu hesabın panelde yönetici yetkisi yok.', 'FORBIDDEN');
+
+            const [apps, adsArr, cfgArr, annArr] = await Promise.all([
+                this.requestJson('apps?select=*&order=created_at.asc'),
+                this.requestJson('ad_settings?select=*'),
+                this.requestJson('remote_configs?select=*'),
+                this.requestJson('announcements?select=*')
+            ]);
+            if (![apps, adsArr, cfgArr, annArr].every(Array.isArray)) {
+                throw new PanelError('Ayarlar okunamadı. Sayfayı yenileyip yeniden deneyin.', 'SERVER');
+            }
+            const byApp = (rows) => {
+                const map = {};
+                rows.forEach((r) => { map[r.app_id] = r; });
+                return map;
+            };
+            return {
+                apps,
+                ad_settings: byApp(adsArr),
+                remote_configs: byApp(cfgArr),
+                announcements: byApp(annArr),
+                analytics_events: []
+            };
+        }
+
+        /** Hazır istatistik özeti. Veritabanı güncellemesi yapılmadıysa null döner. */
+        async fetchStats(appId) {
+            const res = await this.request('rpc/panel_stats', { method: 'POST', body: { p_app_id: appId } });
+            if (res.status === 404) return null;
+            const data = await readJson(res);
+            if (!res.ok) throw toPanelError(res.status, data, 'İstatistikler okunamadı.');
+            return data;
+        }
+
+        /** Yedek yol: bir uygulamanın kayıtlarını sayfa sayfa indirir. */
+        async fetchEvents(appId) {
+            const events = [];
+            let page = [];
+            do {
+                page = await this.requestJson(`analytics_events?select=*&app_id=eq.${encodeURIComponent(appId)}&order=created_at.desc,id.desc&limit=${EVENT_PAGE}&offset=${events.length}`, null, 'İstatistikler okunamadı.');
+                events.push(...page);
+            } while (page.length === EVENT_PAGE && events.length < EVENT_MAX);
+            return { events, truncated: events.length >= EVENT_MAX };
+        }
+
+        async createApp(app) {
+            const rows = await this.requestJson('apps', {
+                method: 'POST',
+                headers: { 'Prefer': 'return=representation' },
+                body: {
+                    name: app.name,
+                    package_name: app.package_name,
+                    platform: app.platform,
+                    active_version: app.active_version,
+                    app_key: app.app_key,
+                    store_url: app.store_url,
+                    icon_emoji: app.icon_emoji,
+                    accent_color: app.accent_color || '#6366f1',
+                    is_active: true
+                }
+            }, 'Uygulama oluşturulamadı.');
+            if (!Array.isArray(rows) || !rows[0]) throw new PanelError('Uygulama oluşturulamadı.');
+            return rows[0];
         }
 
         async updateApp(appId, patch) {
-            const res = await fetch(`${this.projectUrl}/rest/v1/apps?id=eq.${encodeURIComponent(appId)}`, {
+            const rows = await this.requestJson(`apps?id=eq.${encodeURIComponent(appId)}`, {
                 method: 'PATCH',
-                headers: this.headers({ 'Prefer': 'return=representation' }),
-                body: JSON.stringify(patch)
-            });
-            const data = await res.json().catch(() => ([]));
-            if (!res.ok) throw new Error(data.message || 'Uygulama güncellenemedi.');
-            return Array.isArray(data) ? data[0] : data;
+                headers: { 'Prefer': 'return=representation' },
+                body: patch
+            }, 'Uygulama güncellenemedi.');
+            if (!Array.isArray(rows) || !rows[0]) throw new PanelError('Bu uygulama artık kayıtlı değil. Sayfayı yenileyin.', 'GONE');
+            return rows[0];
         }
 
         async deleteApp(appId) {
-            const res = await fetch(`${this.projectUrl}/rest/v1/apps?id=eq.${encodeURIComponent(appId)}`, {
+            const rows = await this.requestJson(`apps?id=eq.${encodeURIComponent(appId)}`, {
                 method: 'DELETE',
-                headers: this.headers()
-            });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.message || 'Uygulama silinemedi.');
-            }
+                headers: { 'Prefer': 'return=representation' }
+            }, 'Uygulama silinemedi.');
+            if (!Array.isArray(rows) || !rows[0]) throw new PanelError('Uygulama silinemedi: kayıt bulunamadı. Sayfayı yenileyin.', 'GONE');
         }
 
-        async upsertByAppId(table, payload) {
-            const clean = Object.assign({}, payload);
-            delete clean.id;
-            const res = await fetch(`${this.projectUrl}/rest/v1/${table}?on_conflict=app_id`, {
-                method: 'POST',
-                headers: this.headers({ 'Prefer': 'resolution=merge-duplicates,return=representation' }),
-                body: JSON.stringify(clean)
-            });
-            const data = await res.json().catch(() => ([]));
-            if (!res.ok) throw new Error(data.message || `${table} kaydedilemedi.`);
-            return Array.isArray(data) ? data[0] : data;
+        async readRow(table, appId) {
+            const rows = await this.requestJson(`${table}?select=*&app_id=eq.${encodeURIComponent(appId)}`);
+            return Array.isArray(rows) && rows[0] ? rows[0] : null;
         }
 
-        async insertEvent(eventPayload) {
-            const clean = Object.assign({}, eventPayload);
+        /** Yalnızca değişen alanları yazar; başka yerden değiştirilen diğer alanlara dokunmaz. */
+        async saveFields(table, appId, changed, fullRow) {
+            const rows = await this.requestJson(`${table}?app_id=eq.${encodeURIComponent(appId)}`, {
+                method: 'PATCH',
+                headers: { 'Prefer': 'return=representation' },
+                body: changed
+            }, 'Ayarlar kaydedilemedi.');
+            if (Array.isArray(rows) && rows[0]) return rows[0];
+            const clean = Object.assign({}, fullRow, { app_id: appId });
             delete clean.id;
-            const res = await fetch(`${this.projectUrl}/rest/v1/analytics_events`, {
+            const made = await this.requestJson(table, {
                 method: 'POST',
-                headers: this.headers({ 'Prefer': 'return=representation' }),
-                body: JSON.stringify(clean)
-            });
-            const data = await res.json().catch(() => ([]));
-            if (!res.ok) throw new Error(data.message || 'İstatistik olayı yazılamadı.');
-            return Array.isArray(data) ? data[0] : data;
+                headers: { 'Prefer': 'return=representation' },
+                body: clean
+            }, 'Ayarlar kaydedilemedi.');
+            if (!Array.isArray(made) || !made[0]) throw new PanelError('Ayarlar kaydedilemedi.');
+            return made[0];
         }
     }
 
+    window.PanelError = PanelError;
+    window.createSupabaseAdapter = () => new SupabaseCloudAdapter();
     window.SupabaseCloud = new SupabaseCloudAdapter();
 })(window);
