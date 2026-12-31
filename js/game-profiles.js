@@ -20,8 +20,8 @@
         },
 
         // Oyundaki karşılığı: Assets/_Game/Remote/PanelData.cs ve Tuning.cs
-        'com.yassoftware.kivilko': {
-            unknownText: 'Kivilko bu ayarı kullanmıyor.',
+        'com.yassoftware.yaspiko': {
+            unknownText: 'Yaspiko bu ayarı kullanmıyor.',
             bilingual: true,
             keepOrder: true, // özel ayarlar aşağıdaki sırayla listelenir
             known: new Map([
@@ -44,18 +44,18 @@
                 'label[for="rcBonusPinCost"]': 'Yedek Kıvılcım Fiyatı (Altın)',
                 '#rcBonusPinCost ~ .form-hint': 'Son 1-2 taşı tamamlayan hak. Varsayılan 90.',
                 '#adsRewardedInfo': 'Oyuncu isteyerek izler: ipucu, yedek kıvılcım ya da iki kat altın kazandırır.',
-                '#adsLegacySummary': 'Kivilko\'nun kullanmadığı alanlar',
-                '#adsLegacyInfo': 'Banner, Unity Ads ve App ID alanları Kivilko\'da bir şeyi değiştirmez.',
-                '#adsProfileNote': 'Kivilko reklamları Google AdMob\'a bağlı. Oyun Google Play\'de yayına çıkana kadar Test Modu\'nda kalsın, yayından sonra Canlı Yayın\'ı seçin. Reklamsız paket Google Play satın almasına bağlı: ürün Play Console\'da aynı ID ile açılınca çalışır. Oyunda Google\'daki fiyat görünür, buradaki fiyat ve etiket görünmez.',
+                '#adsLegacySummary': 'Yaspiko\'nun kullanmadığı alanlar',
+                '#adsLegacyInfo': 'Banner, Unity Ads ve App ID alanları Yaspiko\'da bir şeyi değiştirmez.',
+                '#adsProfileNote': 'Yaspiko reklamları Google AdMob\'a bağlı. Oyun Google Play\'de yayına çıkana kadar Test Modu\'nda kalsın, yayından sonra Canlı Yayın\'ı seçin. Reklamsız paket Google Play satın almasına bağlı: ürün Play Console\'da aynı ID ile açılınca çalışır. Oyunda Google\'daki fiyat görünür, buradaki fiyat ve etiket görünmez.',
                 '#adsUnitIdsInfo': 'Oyun, Canlı Yayın modunda buradaki kimlikleri kullanır. Boş ya da hatalı yazılırsa oyunun içindeki kendi kimlikleri geçerli olur. Test APK\'sı burada ne yazarsa yazsın gerçek reklam göstermez.',
                 '#hardestLevelsInfo': 'Oyuncuların en çok takıldığı bölümler',
-                '#annLanguageNote': 'Kivilko Türkçe ve İngilizce oynanır. Başlık, mesaj ve buton yazılarında iki dili || ile ayırın: "Yeni bölümler geldi! || New levels are here!". Tek dil yazarsanız herkes onu görür. Oyunda yazılar büyük harfle çıkar, emojiler görünmez.'
+                '#annLanguageNote': 'Yaspiko Türkçe ve İngilizce oynanır. Başlık, mesaj ve buton yazılarında iki dili || ile ayırın: "Yeni bölümler geldi! || New levels are here!". Tek dil yazarsanız herkes onu görür. Oyunda yazılar büyük harfle çıkar, emojiler görünmez.'
             },
             placeholders: {
                 annTitleInput: 'Yeni bölümler geldi! || New levels are here!',
                 annBtnTextInput: 'Oyna || Play',
                 minVersionInput: '1.1',
-                vipProductId: 'com.yassoftware.kivilko.removeads'
+                vipProductId: 'com.yassoftware.yaspiko.removeads'
             }
         }
     };
