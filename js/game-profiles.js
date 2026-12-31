@@ -46,7 +46,8 @@
                 '#adsRewardedInfo': 'Oyuncu isteyerek izler: ipucu, yedek kıvılcım ya da iki kat altın kazandırır.',
                 '#adsLegacySummary': 'Kivilko\'nun kullanmadığı alanlar',
                 '#adsLegacyInfo': 'Banner, Unity Ads ve App ID alanları Kivilko\'da bir şeyi değiştirmez.',
-                '#adsProfileNote': 'Kivilko\'nun test sürümünde gerçek reklam ve satın alma henüz bağlı değil. Açma, kapatma ve sıklık ayarları şimdiden çalışır; kimlikler ve paket fiyatı yayın sürümünde devreye girer.',
+                '#adsProfileNote': 'Kivilko reklamları Google AdMob\'a bağlı. Oyun Google Play\'de yayına çıkana kadar Test Modu\'nda kalsın, yayından sonra Canlı Yayın\'ı seçin. Reklamsız paketin satın alması henüz bağlı değil.',
+                '#adsUnitIdsInfo': 'Oyun, Canlı Yayın modunda buradaki kimlikleri kullanır. Boş ya da hatalı yazılırsa oyunun içindeki kendi kimlikleri geçerli olur. Test APK\'sı burada ne yazarsa yazsın gerçek reklam göstermez.',
                 '#hardestLevelsInfo': 'Oyuncuların en çok takıldığı bölümler',
                 '#annLanguageNote': 'Kivilko Türkçe ve İngilizce oynanır. Başlık, mesaj ve buton yazılarında iki dili || ile ayırın: "Yeni bölümler geldi! || New levels are here!". Tek dil yazarsanız herkes onu görür. Oyunda yazılar büyük harfle çıkar, emojiler görünmez.'
             },
