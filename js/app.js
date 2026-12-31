@@ -12,7 +12,6 @@
         SELECTED_APP: 'uyp_selected_app_v1',
         FLASH: 'uyp_flash_v1'
     };
-    const POP_SAVE_PACKAGE = 'com.popandsavestudio.poptosave';
     const STATS_REFRESH_MS = 60 * 1000;
 
     const state = {
@@ -515,9 +514,8 @@
     // Üst menü
     // -------------------------------------------------------------------------
     function renderAppIconHtml(app, cls = 'app-icon-img') {
-        if (app && app.package_name === POP_SAVE_PACKAGE) {
-            return `<img src="icon.png" alt="" class="${cls}">`;
-        }
+        const profile = window.GameProfiles.get(app);
+        if (profile && profile.icon) return `<img src="${profile.icon}" alt="" class="${cls}">`;
         return `<span class="${cls} app-icon-emoji">${escapeHtml((app && app.icon_emoji) || '🎮')}</span>`;
     }
 
@@ -532,6 +530,7 @@
 
     function renderAppSelectorAndHeader() {
         const app = getSelectedApp();
+        window.GameProfiles.apply(app);
         $('topAppSelect').innerHTML = state.db.apps.map((a) =>
             `<option value="${escapeHtml(a.id)}" ${app && a.id === app.id ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('') || '<option value="">Uygulama yok</option>';
         $('appsCountBadge').textContent = String(state.db.apps.length);
@@ -1069,17 +1068,6 @@
     // -------------------------------------------------------------------------
     // SEKME 3: OYUN AYARLARI
     // -------------------------------------------------------------------------
-    // Yeni Pop & Save'in tanıdığı ek ayarlar ve oyundaki varsayılanları
-    const KNOWN_SETTINGS = new Map([
-        ['free_tries', [3, 'Bir bölümde kaç deneme can götürmez']],
-        ['hearts_from_level', [26, 'Can sistemi kaçıncı bölümde başlar']],
-        ['hint_free_until', [25, 'İpucu kaçıncı bölüme kadar bedava']],
-        ['slow_from_level', [12, 'Ağır çekim kaçıncı bölümde açılır']],
-        ['boss_bonus_coins', [25, 'Boss bölümünü ilk geçişte verilen altın']],
-        ['daily_wheel_enabled', [true, 'Günlük şans çarkı açık mı']],
-        ['interstitial_min_seconds', [60, 'İki geçiş reklamı arası en az saniye']]
-    ]);
-
     const kvTypeOf = (v) => (typeof v === 'boolean' ? 'boolean' : (typeof v === 'number' ? 'number' : (typeof v === 'string' ? 'string' : 'json')));
     const toKvRows = (obj) => Object.keys(obj).map((k) => {
         const type = kvTypeOf(obj[k]);
@@ -1098,6 +1086,12 @@
         $('rcHeartRegen').value = cfg.heart_regen_seconds ?? 120;
         const custom = cfg.custom_config && typeof cfg.custom_config === 'object' && !Array.isArray(cfg.custom_config) ? cfg.custom_config : {};
         state.kvRows = toKvRows(custom);
+        const profile = window.GameProfiles.get(app);
+        if (profile && profile.keepOrder) {
+            const order = [...profile.known.keys()];
+            const place = (row) => (order.includes(row.key) ? order.indexOf(row.key) : order.length);
+            state.kvRows.sort((a, b) => place(a) - place(b));
+        }
         renderKvRows();
         syncRawJsonFromKv();
     }
@@ -1105,9 +1099,9 @@
     function renderKvRows() {
         const list = $('kvRowsContainer');
         const app = getSelectedApp();
-        const isPopSave = Boolean(app && app.package_name === POP_SAVE_PACKAGE);
+        const profile = window.GameProfiles.get(app);
         list.innerHTML = state.kvRows.map((row, idx) => {
-            const known = KNOWN_SETTINGS.get(row.key);
+            const known = profile ? profile.known.get(row.key) : null;
             const val = row.type === 'boolean'
                 ? `<select class="form-control kv-val" aria-label="Değer"><option value="true" ${row.value === 'true' ? 'selected' : ''}>Açık</option><option value="false" ${row.value === 'true' ? '' : 'selected'}>Kapalı</option></select>`
                 : `<input type="text" class="form-control kv-val" aria-label="Değer" placeholder="Değer" value="${escapeHtml(row.value)}">`;
@@ -1119,7 +1113,7 @@
                     </select>
                     ${val}
                     <button type="button" class="btn btn-danger btn-sm kv-del-btn" title="Ayarı sil" aria-label="Ayarı sil">✕</button>
-                    ${known ? `<div class="form-hint kv-hint">${escapeHtml(known[1])} (oyundaki varsayılan: ${known[0] === true ? 'açık' : known[0]})</div>` : (isPopSave && row.key.trim() ? '<div class="form-hint kv-hint">Yeni Pop &amp; Save bu ayarı kullanmıyor.</div>' : '')}
+                    ${known ? `<div class="form-hint kv-hint">${escapeHtml(known[1])} (oyundaki varsayılan: ${known[0] === true ? 'açık' : known[0]})</div>` : (profile && row.key.trim() ? `<div class="form-hint kv-hint">${escapeHtml(profile.unknownText)}</div>` : '')}
                 </div>`;
         }).join('') || '<p class="empty-text">Özel ayar yok. Oyun kendi varsayılanlarını kullanır.</p>';
 
@@ -1144,15 +1138,15 @@
     }
 
     function renderKnownSettings() {
-        const app = getSelectedApp();
+        const profile = window.GameProfiles.get(getSelectedApp());
         const used = new Set(state.kvRows.map((r) => r.key.trim()));
-        const missing = app && app.package_name === POP_SAVE_PACKAGE ? [...KNOWN_SETTINGS.keys()].filter((k) => !used.has(k)) : [];
+        const missing = profile ? [...profile.known.keys()].filter((k) => !used.has(k)) : [];
         const box = $('kvKnownBox');
         box.classList.toggle('hidden', missing.length === 0);
-        box.innerHTML = missing.length ? `<div class="form-hint">Oyunun tanıdığı diğer ayarlar (eklemek için dokunun):</div>${missing.map((k) => `<button type="button" class="btn btn-secondary btn-sm" data-known="${k}" title="${escapeHtml(KNOWN_SETTINGS.get(k)[1])}">+ ${escapeHtml(KNOWN_SETTINGS.get(k)[1])}</button>`).join('')}` : '';
+        box.innerHTML = missing.length ? `<div class="form-hint">Oyunun tanıdığı diğer ayarlar (eklemek için dokunun):</div>${missing.map((k) => `<button type="button" class="btn btn-secondary btn-sm" data-known="${k}" title="${escapeHtml(profile.known.get(k)[1])}">+ ${escapeHtml(profile.known.get(k)[1])}</button>`).join('')}` : '';
         box.querySelectorAll('[data-known]').forEach((btn) => btn.addEventListener('click', () => {
             const key = btn.getAttribute('data-known');
-            addKvRow(key, KNOWN_SETTINGS.get(key)[0]);
+            addKvRow(key, profile.known.get(key)[0]);
         }));
     }
 
@@ -1271,7 +1265,9 @@
     }
 
     function updateAnnouncementPhonePreview() {
-        const show = (badge, badgeBg, title, message, button, buttonBg) => {
+        const app = getSelectedApp();
+        const show = (badge, badgeBg, ...texts) => {
+            const [title, message, button, buttonBg] = texts.map((t) => window.GameProfiles.previewText(app, t));
             $('previewPopupBadge').textContent = badge;
             $('previewPopupBadge').style.background = badgeBg;
             $('previewPopupTitle').textContent = title;

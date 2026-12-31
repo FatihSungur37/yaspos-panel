@@ -272,7 +272,7 @@
                             <div class="card-header">
                                 <div class="card-title-group">
                                     <h3>🔥 En Çok Zorlanılan Bölümler</h3>
-                                    <p>Oyuncuların en fazla can kaybettiği / takıldığı bölümler</p>
+                                    <p id="hardestLevelsInfo">Oyuncuların en fazla can kaybettiği / takıldığı bölümler</p>
                                 </div>
                             </div>
                             <div id="hardestLevelsBox"></div>
@@ -322,6 +322,7 @@
                         </div>
                     </div>
 
+                    <div id="adsProfileNote" class="notice notice-info hidden"></div>
                     <form id="adsForm" class="grid-preview-layout">
                         <div>
                             <!-- 3 Kademeli Ban Korumalı Reklam Modu Şalteri -->
@@ -389,7 +390,7 @@
                                     <div class="switch-row">
                                         <div class="switch-info">
                                             <h4>Ödüllü Video Reklamlar</h4>
-                                            <p>Oyuncu isteyerek izler: altın, ipucu ve can kazandırır.</p>
+                                            <p id="adsRewardedInfo">Oyuncu isteyerek izler: altın, ipucu ve can kazandırır.</p>
                                         </div>
                                         <label class="toggle-switch">
                                             <input type="checkbox" id="adsRewardedToggle" checked>
@@ -423,8 +424,8 @@
                                 </div>
 
                                 <details class="legacy-box">
-                                    <summary>Eski sürüm ayarları (yeni Pop &amp; Save bunları kullanmaz)</summary>
-                                    <p class="form-hint" style="margin:0 0 12px;">Banner, Unity Ads ve App ID alanları yeni oyunda bir şeyi değiştirmez. Eski sürümler ve başka uygulamalar için duruyor.</p>
+                                    <summary id="adsLegacySummary">Eski sürüm ayarları (yeni Pop &amp; Save bunları kullanmaz)</summary>
+                                    <p id="adsLegacyInfo" class="form-hint" style="margin:0 0 12px;">Banner, Unity Ads ve App ID alanları yeni oyunda bir şeyi değiştirmez. Eski sürümler ve başka uygulamalar için duruyor.</p>
                                     <div class="form-grid-2">
                                     <div class="form-group" style="margin-bottom:0;">
                                         <label class="form-label" for="adsNetworkSelect">Birincil Reklam Ağı</label>
@@ -635,6 +636,7 @@
                         </div>
                     </div>
 
+                    <div id="annLanguageNote" class="notice notice-info hidden"></div>
                     <form id="announcementsForm" class="grid-preview-layout">
                         <div>
                             <!-- Anlık Duyuru -->
@@ -1010,7 +1012,8 @@
 
     <script src="js/default-data.js?v=20261230"></script>
     <script src="js/supabase-client.js?v=20261230"></script>
-    <script src="js/stats.js?v=20261230"></script>
-    <script src="js/app.js?v=20261230"></script>
+    <script src="js/stats.js?v=20261231"></script>
+    <script src="js/game-profiles.js?v=20261231"></script>
+    <script src="js/app.js?v=20261231"></script>
 </body>
 </html>

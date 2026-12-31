@@ -102,7 +102,8 @@
 
     const REASONS = {
         thorns: 'Diken', bee: 'Arı', crow: 'Karga', crate: 'Kutu düştü', sky: 'Yukarı uçup gitti',
-        pond: 'Suya düştü', stuck: 'Takıldı', time: 'Süre bitti'
+        pond: 'Suya düştü', stuck: 'Takıldı', time: 'Süre bitti',
+        near: 'Az kalmıştı (1-2 taş)', left: 'Çok taş kaldı'
     };
 
     /** Oyunun gönderdiği "crow crow1" gibi kodları Türkçe yazar. */
