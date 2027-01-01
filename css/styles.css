@@ -1620,3 +1620,18 @@ body.is-busy .main-wrapper { opacity: 0.75; }
     #tab-analytics .data-table th:nth-child(4), #tab-analytics .data-table td:nth-child(4) { display: none; }
     #tab-analytics .data-table th, #tab-analytics .data-table td { padding: 10px 6px; }
 }
+
+/* İkon seti (index.html'in başındaki <symbol> listesi) */
+.ic { width: 1.2em; height: 1.2em; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.24em; }
+.nav-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.nav-icon .ic { width: 20px; height: 20px; stroke-width: 1.9; }
+.kpi-icon .ic { width: 21px; height: 21px; }
+.icon-btn .ic { width: 20px; height: 20px; }
+.ad-mode-icon .ic { width: 24px; height: 24px; }
+h1 > .ic, h3 > .ic { color: var(--accent); margin-right: 4px; }
+[data-theme="dark"] h1 > .ic, [data-theme="dark"] h3 > .ic { color: #a5b4fc; }
+.context-item > .ic { color: var(--text-muted); }
+.toast-icon .ic { width: 21px; height: 21px; }
+.toast-icon.success { color: var(--emerald); }
+.toast-icon.error { color: var(--rose); }
+.toast-icon.info { color: var(--sky); }

@@ -21,6 +21,7 @@
 
         // Oyundaki karşılığı: Assets/_Game/Remote/PanelData.cs ve Tuning.cs
         'com.yassoftware.yaspiko': {
+            icon: 'icons/yaspiko.png',
             unknownText: 'Yaspiko bu ayarı kullanmıyor.',
             bilingual: true,
             keepOrder: true, // özel ayarlar aşağıdaki sırayla listelenir

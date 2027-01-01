@@ -70,8 +70,8 @@
         if (!container) return;
         const el = document.createElement('div');
         el.className = `toast ${type}`;
-        const icon = type === 'error' ? '⚠️' : (type === 'info' ? 'ℹ️' : '✅');
-        el.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+        const icon = ic(type === 'error' ? 'alert' : (type === 'info' ? 'info' : 'check'));
+        el.innerHTML = `<span class="toast-icon ${type === 'error' ? 'error' : (type === 'info' ? 'info' : 'success')}">${icon}</span><span>${escapeHtml(message)}</span>`;
         container.appendChild(el);
         setTimeout(() => {
             el.style.opacity = '0';
@@ -336,10 +336,10 @@
         state.theme = theme === 'light' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', state.theme);
         writeStore(STORAGE_KEYS.THEME, state.theme);
-        const icon = state.theme === 'dark' ? '☀️' : '🌙';
+        const icon = ic(state.theme === 'dark' ? 'sun' : 'moon');
         const title = state.theme === 'dark' ? 'Açık Temaya Geç' : 'Koyu Temaya Geç';
         ['themeToggleLogin', 'themeToggleTop'].forEach((id) => {
-            $(id).textContent = icon;
+            $(id).innerHTML = icon;
             $(id).title = title;
             $(id).setAttribute('aria-label', title);
         });
@@ -513,6 +513,9 @@
     // -------------------------------------------------------------------------
     // Üst menü
     // -------------------------------------------------------------------------
+    /** index.html'deki ikon setinden bir ikon. */
+    const ic = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
     function renderAppIconHtml(app, cls = 'app-icon-img') {
         const profile = window.GameProfiles.get(app);
         if (profile && profile.icon) return `<img src="${profile.icon}" alt="" class="${cls}">`;
@@ -951,13 +954,13 @@
         const bad = mode === 'live' ? badAdFields() : [];
         banner.className = `ad-mode-banner mode-${mode}${bad.length ? ' has-warning' : ''}`;
         if (mode === 'off') {
-            banner.innerHTML = '⛔ <strong>Reklamlar kapalı:</strong> Oyunda hiçbir reklam çıkmaz.';
+            banner.innerHTML = `${ic('ban')} <strong>Reklamlar kapalı:</strong> Oyunda hiçbir reklam çıkmaz.`;
         } else if (mode === 'test') {
-            banner.innerHTML = '🧪 <strong>Test modu:</strong> Kimlikleriniz yazılı olsa bile oyun yalnızca Google\'ın test reklamlarını gösterir. Para kazandırmaz, ban riski yoktur.';
+            banner.innerHTML = `${ic('flask')} <strong>Test modu:</strong> Kimlikleriniz yazılı olsa bile oyun yalnızca Google'ın test reklamlarını gösterir. Para kazandırmaz, ban riski yoktur.`;
         } else if (bad.length) {
-            banner.innerHTML = `⚠️ <strong>Dikkat:</strong> ${escapeHtml(bad.join(' ve '))} boş, hatalı ya da Google test kimliği. Bu alanlarda gerçek reklam çıkmaz.`;
+            banner.innerHTML = `${ic('alert')} <strong>Dikkat:</strong> ${escapeHtml(bad.join(' ve '))} boş, hatalı ya da Google test kimliği. Bu alanlarda gerçek reklam çıkmaz.`;
         } else {
-            banner.innerHTML = '🚀 <strong>Canlı yayın:</strong> Oyun gerçek reklam gösterir. Kendi telefonunuzda reklamlara tıklamayın.';
+            banner.innerHTML = `${ic('rocket')} <strong>Canlı yayın:</strong> Oyun gerçek reklam gösterir. Kendi telefonunuzda reklamlara tıklamayın.`;
         }
     }
 
@@ -1112,7 +1115,7 @@
                         ${[['string', 'Metin'], ['number', 'Sayı'], ['boolean', 'Açık/Kapalı'], ['json', 'JSON']].map(([v, t]) => `<option value="${v}" ${row.type === v ? 'selected' : ''}>${t}</option>`).join('')}
                     </select>
                     ${val}
-                    <button type="button" class="btn btn-danger btn-sm kv-del-btn" title="Ayarı sil" aria-label="Ayarı sil">✕</button>
+                    <button type="button" class="btn btn-danger btn-sm kv-del-btn" title="Ayarı sil" aria-label="Ayarı sil">${ic('close')}</button>
                     ${known ? `<div class="form-hint kv-hint">${escapeHtml(known[1])} (oyundaki varsayılan: ${known[0] === true ? 'açık' : known[0]})</div>` : (profile && row.key.trim() ? `<div class="form-hint kv-hint">${escapeHtml(profile.unknownText)}</div>` : '')}
                 </div>`;
         }).join('') || '<p class="empty-text">Özel ayar yok. Oyun kendi varsayılanlarını kullanır.</p>';
@@ -1405,8 +1408,8 @@
     function openAppModal(appId) {
         const app = appId ? getSelectedApp(appId) : null;
         state.editingAppId = app ? app.id : null;
-        $('newAppModalTitle').textContent = app ? `✏️ ${app.name} Bilgilerini Düzenle` : '📱 Yeni Uygulama / Oyun Ekle';
-        $('btnSubmitNewApp').textContent = app ? '💾 Kaydet' : '+ Uygulamayı Oluştur';
+        $('newAppModalTitle').innerHTML = app ? `${ic('edit')} ${escapeHtml(app.name)} Bilgilerini Düzenle` : `${ic('phone')} Yeni Uygulama / Oyun Ekle`;
+        $('btnSubmitNewApp').textContent = app ? 'Kaydet' : '+ Uygulamayı Oluştur';
         $('newAppKeyGroup').classList.toggle('hidden', Boolean(app));
         $('newAppName').value = app ? app.name : '';
         $('newAppPackage').value = app ? app.package_name : '';
@@ -1416,6 +1419,9 @@
         const select = $('newAppEmoji');
         if (emoji && ![...select.options].some((o) => o.value === emoji)) select.add(new Option(`${emoji} Şimdiki ikon`, emoji));
         select.value = emoji || '🎮';
+        // Gerçek simgesi olan oyunda (game-profiles.js) emoji seçimi bir şeyi değiştirmez.
+        const profile = app && window.GameProfiles.get(app);
+        select.closest('.form-group').classList.toggle('hidden', Boolean(profile && profile.icon));
         $('newAppStoreUrl').value = app ? app.store_url || '' : '';
         $('newAppKeyPreview').value = window.PanelDefaults.generateAppKey('game');
         $('newAppModal').classList.remove('hidden');
